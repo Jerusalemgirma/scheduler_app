@@ -1,0 +1,49 @@
+{
+ "actions": [],
+ "creation": "2025-10-02 20:21:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "from_date",
+  "to_date",
+  "availability_type",
+  "notes"
+ ],
+ "fields": [
+  {
+   "fieldname": "from_date",
+   "label": "From Date",
+   "fieldtype": "Date",
+   "reqd": 1
+  },
+  {
+   "fieldname": "to_date",
+   "label": "To Date",
+   "fieldtype": "Date",
+   "reqd": 1
+  },
+  {
+   "fieldname": "availability_type",
+   "label": "Availability Type",
+   "fieldtype": "Select",
+   "options": "Available\nUnavailable\nBusy",
+   "default": "Available",
+   "reqd": 1
+  },
+  {
+   "fieldname": "notes",
+   "label": "Notes",
+   "fieldtype": "Small Text"
+  }
+ ],
+ "istable": 1,
+ "modified": "2025-10-02 20:21:00.000000",
+ "modified_by": "Administrator",
+ "module": "Scheduler App",
+ "name": "Resource Availability",
+ "owner": "Administrator",
+ "permissions": [],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": []
+}

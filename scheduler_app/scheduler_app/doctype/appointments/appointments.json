@@ -1,0 +1,112 @@
+{
+ "actions": [],
+ "allow_rename": 1,
+ "creation": "2025-10-01 21:25:10.742993",
+ "custom": 1,
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "section_break_sicr",
+  "customer",
+  "category",
+  "assigned_to",
+  "resource",
+  "start_time",
+  "end_time",
+  "all_day",
+  "recurring",
+  "rrule",
+  "status"
+ ],
+ "fields": [
+  {
+   "fieldname": "section_break_sicr",
+   "fieldtype": "Section Break"
+  },
+  {
+    "fieldname": "customer",
+    "label": "Customer",
+    "fieldtype": "Link",
+    "options": "Customer"
+  },
+  {
+    "fieldname": "assigned_to",
+    "label": "Assigned To",
+    "fieldtype": "Link",
+    "options": "User"
+  },
+  {
+    "fieldname": "start_time",
+    "label": "Start Time",
+    "fieldtype": "Datetime"
+  },
+  {
+    "fieldname": "end_time",
+    "label": "End Time",
+    "fieldtype": "Datetime"
+  },
+  {
+    "fieldname": "category",
+    "label": "Category",
+    "fieldtype": "Select",
+    "options": "meeting\ncall\nappointment\ntask\nbreak",
+    "default": "meeting"
+  },
+  {
+    "fieldname": "all_day",
+    "label": "All Day",
+    "fieldtype": "Check",
+    "default": 0
+  },
+  {
+    "fieldname": "resource",
+    "label": "Resource/Staff",
+    "fieldtype": "Data"
+  },
+  {
+    "fieldname": "recurring",
+    "label": "Recurring",
+    "fieldtype": "Check",
+    "default": 0
+  },
+  {
+    "fieldname": "rrule",
+    "label": "Recurrence Rule",
+    "fieldtype": "Data",
+    "depends_on": "eval:doc.recurring==1"
+  },
+  {
+    "fieldname": "status",
+    "label": "Status",
+    "fieldtype": "Select",
+    "options": "Scheduled\nCompleted\nCancelled",
+    "default": "Scheduled"
+  }
+ ],
+ "grid_page_length": 50,
+ "index_web_pages_for_search": 1,
+ "links": [],
+ "modified": "2025-10-01 21:25:10.742993",
+ "modified_by": "jerusalemtesfaye38@gmail.com",
+ "module": "Scheduler App",
+ "name": "Appointments",
+ "owner": "jerusalemtesfaye38@gmail.com",
+ "permissions": [
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "share": 1,
+   "write": 1
+  }
+ ],
+ "row_format": "Dynamic",
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": []
+}

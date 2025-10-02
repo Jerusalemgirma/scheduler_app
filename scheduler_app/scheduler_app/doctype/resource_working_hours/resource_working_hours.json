@@ -1,0 +1,49 @@
+{
+ "actions": [],
+ "creation": "2025-10-02 20:21:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "day_of_week",
+  "start_time",
+  "end_time",
+  "is_working_day"
+ ],
+ "fields": [
+  {
+   "fieldname": "day_of_week",
+   "label": "Day of Week",
+   "fieldtype": "Select",
+   "options": "Monday\nTuesday\nWednesday\nThursday\nFriday\nSaturday\nSunday",
+   "reqd": 1
+  },
+  {
+   "fieldname": "start_time",
+   "label": "Start Time",
+   "fieldtype": "Time",
+   "reqd": 1
+  },
+  {
+   "fieldname": "end_time",
+   "label": "End Time",
+   "fieldtype": "Time",
+   "reqd": 1
+  },
+  {
+   "fieldname": "is_working_day",
+   "label": "Is Working Day",
+   "fieldtype": "Check",
+   "default": 1
+  }
+ ],
+ "istable": 1,
+ "modified": "2025-10-02 20:21:00.000000",
+ "modified_by": "Administrator",
+ "module": "Scheduler App",
+ "name": "Resource Working Hours",
+ "owner": "Administrator",
+ "permissions": [],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": []
+}
