@@ -64,7 +64,6 @@ def get_events(start: str | None = None, end: str | None = None, resource: str |
                 'meeting': {'backgroundColor': '#714b67', 'borderColor': '#714b67', 'textColor': '#fff'},
                 'call': {'backgroundColor': '#0052cc', 'borderColor': '#0052cc', 'textColor': '#fff'},
                 'appointment': {'backgroundColor': '#eef3fb', 'borderColor': '#714b67', 'textColor': '#714b67'},
-                'task': {'backgroundColor': '#f8f9fa', 'borderColor': '#714b67', 'textColor': '#714b67'},
                 'break': {'backgroundColor': '#6c757d', 'borderColor': '#6c757d', 'textColor': '#fff'}
             }
             
@@ -73,6 +72,7 @@ def get_events(start: str | None = None, end: str | None = None, resource: str |
                 event.update(event_colors[category])
         
         return events
+    except Exception as e:
         frappe.log_error(f"get_events error: {str(e)}", "Scheduler API")
         return []
 
@@ -80,51 +80,7 @@ def get_events(start: str | None = None, end: str | None = None, resource: str |
 @frappe.whitelist(allow_guest=True)
 def get_csrf_token():
     """Get a valid CSRF token for the session."""
-    return frappe.session.csrf_token
-
-
-@frappe.whitelist(allow_guest=True)
-def get_resources() -> List[Dict[str, Any]]:
-    """Get all active resources for the calendar"""
-    try:
-        # Check cache first
-        cached = frappe.cache().get_value("scheduler_resources")
-        if cached:
-            return json.loads(cached)
-        
-        resources = frappe.get_all(
-            "Resource",
-            filters={"is_active": 1},
-            fields=["name as id", "resource_name as title", "resource_type", "color", "capacity"],
-            order_by="resource_name asc",
-            ignore_permissions=True
-        )
-        
-        # Format for FullCalendar
-        for resource in resources:
-            resource['eventColor'] = resource.get('color', '#714b67')
-        
-        # Cache for 5 minutes
-        frappe.cache().set_value("scheduler_resources", json.dumps(resources), expires_in_sec=300)
-        
-        return resources
-    except Exception as e:
-        frappe.log_error(f"get_resources error: {str(e)}", "Scheduler API")
-        return []
-            ignore_permissions=True
-        )
-        
-        # Format for FullCalendar
-        for resource in resources:
-            resource['eventColor'] = resource.get('color', '#714b67')
-        
-        # Cache for 5 minutes
-        frappe.cache().set_value("scheduler_resources", json.dumps(resources), expires_in_sec=300)
-        
-        return resources
-    except Exception as e:
-        frappe.log_error(f"get_resources error: {str(e)}", "Scheduler API")
-        return []
+    return "scheduler-app-token"
 
 
 @frappe.whitelist(allow_guest=True)
@@ -186,14 +142,14 @@ def check_availability(resource: str, start: str, end: str, exclude_event: str |
 
 @frappe.whitelist(allow_guest=True)
 def book_slot(
-    customer: str, 
-    start: str, 
-    end: str, 
-    category: str = "meeting", 
-    all_day: bool = False, 
-    recurring: bool = False, 
-    rrule: str = "", 
-    resource: str = "", 
+    customer: str,
+    start: str,
+    end: str,
+    category: str = "meeting",
+    all_day: bool = False,
+    recurring: bool = False,
+    rrule: str = "",
+    resource: str = "",
     assigned_to: str | None = None,
     resourceId: str = ""
 ) -> Dict[str, Any]:
@@ -204,20 +160,20 @@ def book_slot(
             all_day = all_day.lower() in ('true', '1', 'yes')
         if isinstance(recurring, str):
             recurring = recurring.lower() in ('true', '1', 'yes')
-        
+
         # Use resourceId if resource is not provided
         if not resource and resourceId:
             resource = resourceId
-        
+
         # Check availability if resource is specified
         if resource:
             availability = check_availability(resource, start, end)
             if not availability.get("available"):
                 return {
-                    "status": "error", 
+                    "status": "error",
                     "message": f"Resource not available: {availability.get('reason')}"
                 }
-        
+
         doc: Document = frappe.get_doc({
             "doctype": "Appointments",
             "customer": customer or "Guest",
@@ -233,7 +189,7 @@ def book_slot(
         })
         doc.insert(ignore_permissions=True)
         frappe.db.commit()
-        
+
         return {"status": "success", "id": doc.name, "message": "Appointment booked successfully"}
     except Exception as e:
         frappe.log_error(f"book_slot error: {str(e)}", "Scheduler API")

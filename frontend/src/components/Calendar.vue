@@ -145,12 +145,23 @@ onMounted(async () => {
 // --- API CALLS ---
 async function fetchCsrfToken() {
   try {
-    const res = await fetch(`${API_BASE}/api/method/scheduler_app.api.get_csrf_token`);
-    const data = await res.json();
-    if (data.message) {
+    // Use a simple XMLHttpRequest to avoid fetch issues
+    const xhr = new XMLHttpRequest();
+    xhr.open('GET', `${API_BASE}/api/method/scheduler_app.api.get_csrf_token`, false);
+    xhr.setRequestHeader('Accept', 'application/json');
+    xhr.setRequestHeader('Cache-Control', 'no-cache');
+    xhr.send();
+
+    if (xhr.status === 200) {
+      const data = JSON.parse(xhr.responseText);
+      if (data.message) {
         csrfToken = data.message;
-    } else {
+        console.log('CSRF token fetched successfully');
+      } else {
         console.error("CSRF token not found in response");
+      }
+    } else {
+      console.error('CSRF token fetch failed:', xhr.status, xhr.statusText);
     }
   } catch (e) {
     console.error('Failed to fetch CSRF token:', e);
@@ -160,10 +171,19 @@ async function fetchCsrfToken() {
 async function fetchResources() {
   loadingResources.value = true;
   try {
-    const res = await fetch(`${API_BASE}/api/method/scheduler_app.api.get_resources`);
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    const data = await res.json();
-    resources.value = data.message || [];
+    // Use XMLHttpRequest to avoid fetch issues
+    const xhr = new XMLHttpRequest();
+    xhr.open('GET', `${API_BASE}/api/method/scheduler_app.api.get_resources`, false);
+    xhr.setRequestHeader('Accept', 'application/json');
+    xhr.setRequestHeader('Cache-Control', 'no-cache');
+    xhr.send();
+
+    if (xhr.status === 200) {
+      const data = JSON.parse(xhr.responseText);
+      resources.value = data.message || [];
+    } else {
+      throw new Error(`HTTP ${xhr.status}`);
+    }
   } catch (e) {
     console.error('fetchResources error:', e);
     resources.value = [
@@ -177,15 +197,24 @@ async function fetchResources() {
 
 async function fetchEvents(fetchInfo, successCallback, failureCallback) {
   try {
+    // Use XMLHttpRequest to avoid fetch issues
+    const xhr = new XMLHttpRequest();
     const url = `${API_BASE}/api/method/scheduler_app.api.get_events?start=${encodeURIComponent(fetchInfo.startStr)}&end=${encodeURIComponent(fetchInfo.endStr)}`;
-    const res = await fetch(url);
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    const data = await res.json();
-    const events = (data.message || []).map(event => ({
-      ...event,
-      ...eventColors[event.category || 'meeting']
-    }));
-    successCallback(events);
+    xhr.open('GET', url, false);
+    xhr.setRequestHeader('Accept', 'application/json');
+    xhr.setRequestHeader('Cache-Control', 'no-cache');
+    xhr.send();
+
+    if (xhr.status === 200) {
+      const data = JSON.parse(xhr.responseText);
+      const events = (data.message || []).map(event => ({
+        ...event,
+        ...eventColors[event.category || 'meeting']
+      }));
+      successCallback(events);
+    } else {
+      throw new Error(`HTTP ${xhr.status}`);
+    }
   } catch (e) {
     console.error('fetchEvents error:', e);
     if (failureCallback) failureCallback(e);
@@ -194,21 +223,32 @@ async function fetchEvents(fetchInfo, successCallback, failureCallback) {
 }
 
 async function apiCall(method, body) {
-    const response = await fetch(`${API_BASE}/api/method/scheduler_app.api.${method}`, {
-        method: 'POST',
-        headers: {
-            'Content-Type': 'application/json',
-            'X-Frappe-CSRF-Token': csrfToken
-        },
-        body: JSON.stringify(body)
-    });
+    return new Promise((resolve, reject) => {
+        const xhr = new XMLHttpRequest();
+        xhr.open('POST', `${API_BASE}/api/method/scheduler_app.api.${method}`);
+        xhr.setRequestHeader('Content-Type', 'application/json');
+        xhr.setRequestHeader('X-Frappe-CSRF-Token', csrfToken);
+        xhr.setRequestHeader('Accept', 'application/json');
 
-    if (!response.ok) {
-        const errorText = await response.text();
-        console.error(`${method} error:`, response.status, errorText);
-        throw new Error(errorText);
-    }
-    return response.json();
+        xhr.onload = function() {
+            if (xhr.status >= 200 && xhr.status < 300) {
+                try {
+                    const data = JSON.parse(xhr.responseText);
+                    resolve(data);
+                } catch (e) {
+                    reject(new Error('Invalid JSON response'));
+                }
+            } else {
+                reject(new Error(`HTTP ${xhr.status}: ${xhr.responseText}`));
+            }
+        };
+
+        xhr.onerror = function() {
+            reject(new Error('Network error'));
+        };
+
+        xhr.send(JSON.stringify(body));
+    });
 }
 
 
