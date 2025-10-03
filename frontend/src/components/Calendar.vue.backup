@@ -1,0 +1,154 @@
+<template>
+  <div class="scheduler-wrapper-dark">
+    <FullCalendar ref="fc" :options="calendarOptions" />
+
+    <!-- Modal for new/edit appointments -->
+    <div v-if="showDialog" class="modal-overlay" @click.self="closeDialog">
+      <div class="modal-dark">
+        <h3>{{ dialogMode === 'new' ? 'New Appointment' : 'Edit Appointment' }}</h3>
+        <div class="field">
+          <label>Customer</label>
+          <input v-model="form.customer" type="text" placeholder="e.g., John Doe" />
+        </div>
+        <div class="field">
+          <label>Category</label>
+          <select v-model="form.category">
+            <option value="meeting">Meeting</option>
+            <option value="call">Call</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>Start</label>
+          <input v-model="form.start" type="datetime-local" />
+        </div>
+        <div class="field">
+          <label>End</label>
+          <input v-model="form.end" type="datetime-local" />
+        </div>
+        <div v-if="errorMessage" class="error">{{ errorMessage }}</div>
+        <div class="actions">
+          <button v-if="dialogMode === 'edit'" @click="deleteEvent" class="danger" :disabled="isSubmitting">Delete</button>
+          <button @click="closeDialog" :disabled="isSubmitting">Cancel</button>
+          <button @click="saveDialog" class="primary" :disabled="isSubmitting">{{ isSubmitting ? 'Saving...' : 'Save' }}</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</template>
+
+<script setup>
+import { ref, reactive, onMounted } from 'vue';
+import FullCalendar from '@fullcalendar/vue3';
+import dayGridPlugin from '@fullcalendar/daygrid';
+import timeGridPlugin from '@fullcalendar/timegrid';
+import interactionPlugin, { Draggable } from '@fullcalendar/interaction';
+
+const API_BASE = window.API_BASE || '';
+const CSRF_TOKEN = 'scheduler-app-token';
+
+const emit = defineEmits(['events-updated']);
+
+const fc = ref(null);
+const showDialog = ref(false);
+const dialogMode = ref('new');
+const isSubmitting = ref(false);
+const errorMessage = ref('');
+const form = reactive({ id: '', customer: '', category: 'meeting', start: '', end: '' });
+
+async function apiCall(method, body) {
+  const res = await fetch(`${API_BASE}/api/method/scheduler_app.api.${method}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'X-Frappe-CSRF-Token': CSRF_TOKEN },
+    body: JSON.stringify(body)
+  });
+  if (!res.ok) throw new Error((await res.json()).message || `HTTP ${res.status}`);
+  return res.json();
+}
+function openDialogNew(info) {
+  dialogMode.value = 'new';
+  errorMessage.value = '';
+  const startDate = info.start || info.date || new Date();
+  const endDate = info.end || new Date(startDate.getTime() + 60*60*1000);
+  Object.assign(form, { id: '', customer: '', category: 'meeting', start: toLocalInputValue(startDate), end: toLocalInputValue(endDate) });
+  showDialog.value = true;
+}
+
+function openDialogEdit(info) {
+  dialogMode.value = 'edit';
+  errorMessage.value = '';
+  const ev = info.event;
+  Object.assign(form, { id: ev.id, customer: ev.title, category: ev.extendedProps.category || 'meeting', start: toLocalInputValue(ev.start), end: toLocalInputValue(ev.end || ev.start) });
+  showDialog.value = true;
+}
+async function saveDialog() {
+  isSubmitting.value = true;
+  errorMessage.value = '';
+  try {
+        const payload = {
+      customer: form.customer,
+      start: toIso(form.start),
+      end: toIso(form.end),
+      category: form.category
+    };
+    if (dialogMode.value === 'edit') {
+      payload.id = form.id;
+    }
+    await apiCall(dialogMode.value === 'new' ? 'book_slot' : 'update_event', payload);
+    closeDialog();
+    emit('events-updated');
+
+function toIso(localStr) { return localStr ? new Date(localStr).toISOString() : ''; }
+
+onMounted(() => {
+  setTimeout(() => {
+    const calendarApi = fc.value?.getApi();
+    if (calendarApi && document.querySelector('.external-events')) {
+        new Draggable(document.querySelector('.external-events'), {
+          itemSelector: '.external-event',
+          eventData: (el) => JSON.parse(el.dataset.event || '{}')
+        });
+    }
+  }, 100); // A small delay to ensure calendar is ready
+});
+</script>
+
+<style>
+.scheduler-wrapper-dark {
+  flex-grow: 1;
+  padding: 24px;
+  background-color: #1a1d21;
+  color: #e2e2e2;
+}
+
+:root {
+  --fc-border-color: #3a3f44;
+  --fc-button-bg-color: #563d7c;
+  --fc-button-text-color: #fff;
+  --fc-button-hover-bg-color: #6c4f93;
+  --fc-today-bg-color: rgba(86, 61, 124, 0.2);
+}
+
+.fc {
+  background-color: #2c3136;
+  padding: 20px;
+  border-radius: 8px;
+}
+
+.fc .fc-toolbar.fc-header-toolbar { margin-bottom: 1.5em; }
+.fc .fc-button { background: var(--fc-button-bg-color); color: var(--fc-button-text-color); border: none; border-radius: 6px; padding: 8px 16px; font-weight: 600; }
+.fc .fc-button:hover { background: var(--fc-button-hover-bg-color); }
+.fc-event { border-radius: 4px; padding: 4px 6px; font-size: 13px; }
+
+/* Modal Styles */
+.modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.7); display: flex; align-items: center; justify-content: center; z-index: 1000; }
+.modal-dark { background: #2c3136; border-radius: 12px; padding: 24px; width: 500px; max-width: 90vw; border: 1px solid #3a3f44; }
+.modal-dark h3 { margin-top: 0; color: #fff; }
+.field { margin-bottom: 16px; }
+label { display: block; font-weight: 600; margin-bottom: 6px; color: #a0a0a0; }
+input, select { width: 100%; padding: 10px; border: 1px solid #3a3f44; border-radius: 6px; background-color: #1a1d21; color: #e2e2e2; }
+.actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 24px; }
+button { padding: 10px 16px; border-radius: 6px; border: none; cursor: pointer; }
+.primary { background: #563d7c; color: white; }
+.danger { background: #dc3545; color: white; margin-right: auto; }
+.error { color: #ff8a80; margin-bottom: 12px; }
+</style>

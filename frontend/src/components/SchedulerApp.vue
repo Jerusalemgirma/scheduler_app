@@ -16,6 +16,7 @@
 import { ref, reactive, onMounted, computed } from 'vue'
 import Sidebar from './Sidebar.vue'
 import Calendar from './Calendar.vue'
+import { Draggable } from '@fullcalendar/interaction'
 
 const calendarRef = ref(null)
 const resources = ref([])
@@ -71,13 +72,60 @@ function handleFilterChange(newFilters) {
 async function fetchAllEvents() {
   if (calendarRef.value) {
     const calendarApi = calendarRef.value.getApi();
-    events.value = await calendarApi.getEvents().map(e => e.toPlainObject());
+    if (calendarApi) {
+      events.value = calendarApi.getEvents().map(e => e.toPlainObject());
+    }
   }
 }
 
 onMounted(async () => {
+  // Initialize draggable elements after a longer delay to ensure all components are mounted
+  setTimeout(() => {
+    const externalEventsContainer = document.querySelector('.external-events');
+    if (externalEventsContainer) {
+      console.log('Initializing draggable elements in SchedulerApp...');
+      console.log('Found external events container:', externalEventsContainer);
+      console.log('Container children:', externalEventsContainer.children.length);
+
+      // Check if draggable elements exist
+      const draggableElements = externalEventsContainer.querySelectorAll('.external-event');
+      console.log('Found draggable elements:', draggableElements.length);
+
+      if (draggableElements.length > 0) {
+        new Draggable(externalEventsContainer, {
+          itemSelector: '.external-event',
+          eventData: (el) => {
+            const data = JSON.parse(el.dataset.event || '{}');
+            console.log('Dragging event data:', data);
+            return data;
+          }
+        });
+        console.log('Draggable elements initialized successfully');
+      } else {
+        console.log('No draggable elements found, will retry...');
+        // Retry after another delay
+        setTimeout(() => {
+          const retryContainer = document.querySelector('.external-events');
+          if (retryContainer) {
+            const retryElements = retryContainer.querySelectorAll('.external-event');
+            console.log('Retry - found draggable elements:', retryElements.length);
+            if (retryElements.length > 0) {
+              new Draggable(retryContainer, {
+                itemSelector: '.external-event',
+                eventData: (el) => JSON.parse(el.dataset.event || '{}')
+              });
+              console.log('Draggable elements initialized on retry');
+            }
+          }
+        }, 2000);
+      }
+    } else {
+      console.log('External events container not found in SchedulerApp');
+    }
+  }, 1500);
+
   // Wait for the calendar to be ready and fetch initial events
-  setTimeout(fetchAllEvents, 1000); // Use a timeout to ensure calendar is mounted
+  setTimeout(fetchAllEvents, 2000);
 });
 </script>
 

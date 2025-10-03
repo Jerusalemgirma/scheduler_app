@@ -2,16 +2,17 @@
   <div class="sidebar">
     <div class="sidebar-section">
       <h4>📅 Quick Create</h4>
-      <div class="external-events">
-        <div class="external-event" data-event='{"title":"Meeting","color":"#714b67"}'>📅 Meeting</div>
-        <div class="external-event" data-event='{"title":"Call","color":"#0052cc"}'>📞 Call</div>
-        <div class="external-event" data-event='{"title":"Appointment","color":"#dc3545"}'>🏥 Appointment</div>
-        <div class="external-event" data-event='{"title":"Task","color":"#ffc107","textColor":"#000"}'>✅ Task</div>
-        <div class="external-event" data-event='{"title":"Break","color":"#6c757d"}'>☕ Break</div>
-        <p class="drag-hint">
-          <input type="checkbox" id="drop-remove" /> 
-          <label for="drop-remove">Remove after drop</label>
-        </p>
+      <div class="quick-create-dropdown">
+        <label for="quick-create-type">Quick Create:</label>
+        <select id="quick-create-type" v-model="selectedQuickCreate" @change="handleQuickCreate">
+          <option value="">Select Type</option>
+          <option value="appointment">📅 Appointment</option>
+          <option value="task">✅ Task</option>
+        </select>
+      </div>
+      <div v-if="selectedQuickCreate" class="external-events">
+        <div v-if="selectedQuickCreate === 'appointment'" class="external-event appointment-event" :data-event="JSON.stringify({'title':'New Appointment','category':'appointment','color':'#eef3fb','textColor':'#714b67'})">📅 New Appointment</div>
+        <div v-if="selectedQuickCreate === 'task'" class="external-event task-event" :data-event="JSON.stringify({'title':'New Task','category':'task','color':'#f8f9fa','textColor':'#714b67','taskId':''})">✅ New Task</div>
       </div>
     </div>
 
@@ -99,7 +100,7 @@
 </template>
 
 <script setup>
-import { reactive, defineProps, defineEmits } from 'vue'
+import { reactive, ref, defineProps, defineEmits } from 'vue'
 
 const props = defineProps({
   resources: {
@@ -108,17 +109,35 @@ const props = defineProps({
   },
   stats: {
     type: Object,
-    default: () => ({ today: 0, week: 0, month: 0 })
   }
 })
 
 const emit = defineEmits(['filter-change'])
 
 const filters = reactive({
-  category: '',
-  resource: '',
-  status: ''
-})
+      category: '',
+      resource: '',
+      status: ''
+    })
+
+const selectedQuickCreate = ref('')
+const tasks = ref([])
+
+function handleQuickCreate() {
+  // Handle quick create selection change
+  console.log('Quick create type selected:', selectedQuickCreate.value);
+  console.log('External events container exists:', !!document.querySelector('.external-events'));
+
+  // Force update the draggable elements
+  setTimeout(() => {
+    const container = document.querySelector('.external-events');
+    if (container) {
+      console.log('Container children after selection:', container.children.length);
+      const draggableElements = container.querySelectorAll('.external-event');
+      console.log('Draggable elements after selection:', draggableElements.length);
+    }
+  }, 100);
+}
 
 function clearFilters() {
   filters.category = ''
@@ -132,7 +151,7 @@ function clearFilters() {
 .sidebar {
   width: 280px;
   padding: 16px;
-  background: var(--bg-color, #f8f9fa);
+  background: #000000;
   border-radius: 8px;
   border: 1px solid #714b6730;
   box-shadow: 0 2px 6px rgba(113, 75, 103, 0.1);
@@ -152,17 +171,39 @@ function clearFilters() {
 
 .sidebar-section h4 {
   margin: 0 0 12px 0;
-  color: #714b67;
+  color: #ffffff;
   font-size: 14px;
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.5px;
 }
 
-.external-events {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
+.quick-create-dropdown {
+  margin-bottom: 16px;
+}
+
+.quick-create-dropdown label {
+  display: block;
+  font-weight: 600;
+  margin-bottom: 6px;
+  color: #ffffff;
+  font-size: 13px;
+}
+
+.quick-create-dropdown select {
+  width: 100%;
+  padding: 8px 10px;
+  border: 2px solid #714b6730;
+  border-radius: 6px;
+  font-size: 13px;
+  transition: all 0.2s ease;
+  background: white;
+}
+
+.quick-create-dropdown select:focus {
+  border-color: #714b67;
+  box-shadow: 0 0 0 3px rgba(113, 75, 103, 0.1);
+  outline: none;
 }
 
 .external-event {
@@ -204,7 +245,7 @@ function clearFilters() {
   display: block;
   font-weight: 600;
   margin-bottom: 6px;
-  color: #495057;
+  color: #ffffff;
   font-size: 13px;
 }
 
@@ -261,7 +302,7 @@ function clearFilters() {
 
 .stat-label {
   font-size: 13px;
-  color: #495057;
+  color: #ffffff;
   font-weight: 500;
 }
 
@@ -282,7 +323,7 @@ function clearFilters() {
   align-items: center;
   gap: 10px;
   font-size: 13px;
-  color: #495057;
+  color: #ffffff;
 }
 
 .legend-color {
@@ -298,7 +339,7 @@ function clearFilters() {
 }
 
 .sidebar::-webkit-scrollbar-track {
-  background: #f1f1f1;
+  background: #333333;
   border-radius: 3px;
 }
 

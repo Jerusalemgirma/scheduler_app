@@ -1,309 +1,222 @@
 <template>
-  <div class="scheduler-wrapper">
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  
+  <div class="scheduler-wrapper-dark">
     <FullCalendar ref="fc" :options="calendarOptions" />
-    <div v-if="showDialog" class="modal-overlay">
-      <div class="modal">
-        <h3>{{ dialogMode === 'new' ? 'Create Appointment' : 'Edit Appointment' }}</h3>
+
+    <!-- Modal for new/edit appointments -->
+    <div v-if="showDialog" class="modal-overlay" @click.self="closeDialog">
+      <div class="modal-dark">
+        <h3>{{ isTask ? (dialogMode === 'new' ? 'New Task' : 'Edit Task') : (dialogMode === 'new' ? 'New Appointment' : 'Edit Appointment') }}</h3>
+        <div class="field">
+          <label>{{ isTask ? 'Task Title' : 'Customer' }}</label>
+          <input v-model="form.customer" type="text" :placeholder="isTask ? 'e.g., Complete project proposal' : 'e.g., John Doe'" />
+        </div>
+        <div v-if="!isTask" class="field">
+          <label>Category</label>
+          <select v-model="form.category">
+            <option value="meeting">Meeting</option>
+            <option value="call">Call</option>
+          </select>
+        </div>
+        <div v-if="isTask" class="field">
+          <label>Project</label>
+          <input v-model="form.project" type="text" placeholder="e.g., Website Redesign" />
+        </div>
+        <div class="field">
+          <label>Start</label>
+          <input v-model="form.start" type="datetime-local" />
+        </div>
+        <div class="field">
+          <label>End</label>
+          <input v-model="form.end" type="datetime-local" />
+        </div>
         <div v-if="errorMessage" class="error">{{ errorMessage }}</div>
-        <form @submit.prevent="saveDialog">
-          <div class="field">
-            <label>Customer</label>
-            <input v-model="form.customer" :disabled="dialogMode==='edit'" required />
-          </div>
-          <div class="field">
-            <label>Category</label>
-            <select v-model="form.category">
-              <option value="meeting">Meeting</option>
-              <option value="call">Call</option>
-              <option value="appointment">Appointment</option>
-              <option value="task">Task</option>
-              <option value="break">Break</option>
-            </select>
-          </div>
-          <div class="field">
-            <label>Start</label>
-            <input type="datetime-local" v-model="form.start" required />
-          </div>
-          <div class="field">
-            <label>End</label>
-            <input type="datetime-local" v-model="form.end" required />
-          </div>
-          <div class="field">
-            <label>
-              <input type="checkbox" v-model="form.allDay" /> All Day
-            </label>
-          </div>
-          <div class="field">
-            <label>
-              <input type="checkbox" v-model="form.recurring" /> Recurring Event
-            </label>
-          </div>
-          <div v-if="form.recurring" class="field">
-            <label>Recurrence Pattern</label>
-            <select v-model="form.rrule">
-              <option value="FREQ=DAILY">Daily</option>
-              <option value="FREQ=WEEKLY">Weekly</option>
-              <option value="FREQ=MONTHLY">Monthly</option>
-              <option value="FREQ=YEARLY">Yearly</option>
-              <option value="FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR">Weekdays Only</option>
-            </select>
-          </div>
-          <div class="field">
-            <label>Assign to Staff/Resource</label>
-            <select v-model="form.resource">
-              <option value="">Unassigned</option>
-              <option v-for="res in resources" :key="res.id" :value="res.id">
-                {{ res.title }} ({{ res.resource_type || 'Staff' }})
-              </option>
-            </select>
-          </div>
-          <div class="actions">
-            <button type="button" @click="closeDialog" :disabled="isSubmitting">Cancel</button>
-            <button v-if="dialogMode==='edit'" type="button" class="danger" @click="deleteEvent" :disabled="isSubmitting">Delete</button>
-            <button type="submit" class="primary" :disabled="isSubmitting">{{ isSubmitting ? 'Saving…' : 'Save' }}</button>
-          </div>
-        </form>
+        <div class="actions">
+          <button v-if="dialogMode === 'edit'" @click="deleteEvent" class="danger" :disabled="isSubmitting">Delete</button>
+          <button @click="closeDialog" :disabled="isSubmitting">Cancel</button>
+          <button @click="saveDialog" class="primary" :disabled="isSubmitting">{{ isSubmitting ? 'Saving...' : 'Save' }}</button>
+        </div>
       </div>
     </div>
   </div>
-  </template>
-  
-  <script setup>
-import { ref, reactive, onMounted, defineExpose } from 'vue'
-import FullCalendar from '@fullcalendar/vue3'
-import dayGridPlugin from '@fullcalendar/daygrid'
-import timeGridPlugin from '@fullcalendar/timegrid'
-import listPlugin from '@fullcalendar/list'
-import multiMonthPlugin from '@fullcalendar/multimonth'
-import rrulePlugin from '@fullcalendar/rrule'
-import resourcePlugin from '@fullcalendar/resource'
-import resourceTimeGridPlugin from '@fullcalendar/resource-timegrid'
-import resourceTimelinePlugin from '@fullcalendar/resource-timeline'
-import interactionPlugin, { Draggable } from '@fullcalendar/interaction'
+</template>
 
-// --- STATE MANAGEMENT ---
-const fc = ref(null)
-const showDialog = ref(false)
-const dialogMode = ref('new')
-const isSubmitting = ref(false)
-const errorMessage = ref('')
-const resources = ref([])
-const loadingResources = ref(false)
-let csrfToken = ''
+<script setup>
+import { ref, reactive, onMounted } from 'vue';
+import FullCalendar from '@fullcalendar/vue3';
+import dayGridPlugin from '@fullcalendar/daygrid';
+import timeGridPlugin from '@fullcalendar/timegrid';
+import interactionPlugin from '@fullcalendar/interaction';
 
-const form = reactive({
-  id: '',
-  customer: '',
-  start: '',
-  end: '',
-  category: 'meeting',
-  allDay: false,
-  recurring: false,
-  rrule: '',
-  resource: ''
-})
+const API_BASE = window.API_BASE || 'http://127.0.0.1:8000';
 
-// --- EXPOSE METHODS TO PARENT ---
-defineExpose({
-  refetchEvents: () => fc.value?.getApi()?.refetchEvents(),
-  getApi: () => fc.value?.getApi(),
-});
-
-// --- CONSTANTS ---
-const API_BASE = (import.meta.env.DEV && !import.meta.env.VITE_FRAPPE_URL) ? '' : (import.meta.env.VITE_FRAPPE_URL || '')
-const eventColors = {
-  meeting: { backgroundColor: '#714b67', borderColor: '#714b67', textColor: '#fff' },
-  call: { backgroundColor: '#0052cc', borderColor: '#0052cc', textColor: '#fff' },
-  appointment: { backgroundColor: '#eef3fb', borderColor: '#714b67', textColor: '#714b67' },
-  task: { backgroundColor: '#f8f9fa', borderColor: '#714b67', textColor: '#714b67' },
-  break: { backgroundColor: '#6c757d', borderColor: '#6c757d', textColor: '#fff' }
+// Get CSRF token from server and set it properly
+async function getCsrfToken() {
+  try {
+    console.log('Fetching CSRF token...');
+    const response = await fetch(`${API_BASE}/api/method/scheduler_app.api.get_csrf_token`, {
+      credentials: 'same-origin'
+    });
+    const data = await response.json();
+    console.log('CSRF token response:', data);
+    return data.message;
+  } catch (error) {
+    console.warn('Failed to fetch CSRF token:', error);
+    return 'scheduler-app-token';
+  }
 }
 
-// --- LIFECYCLE HOOKS ---
+// Initialize CSRF token
+let CSRF_TOKEN = 'scheduler-app-token';
+
+// Fetch CSRF token on mount
 onMounted(async () => {
-  await fetchCsrfToken();
-  await fetchResources();
-
-  const calendarApi = fc.value?.getApi();
-  if (calendarApi && resources.value.length > 0) {
-    calendarApi.refetchResources();
-  }
-
-  const draggableEl = document.querySelector('.external-events');
-  if (draggableEl) {
-      new Draggable(draggableEl, {
-        itemSelector: '.external-event',
-        eventData: function(eventEl) {
-          return JSON.parse(eventEl.dataset.event || '{}')
-        }
-      });
+  try {
+    CSRF_TOKEN = await getCsrfToken();
+    console.log('CSRF token fetched successfully:', CSRF_TOKEN);
+  } catch (error) {
+    console.error('Failed to fetch CSRF token:', error);
+    CSRF_TOKEN = 'scheduler-app-token'; // fallback
   }
 });
 
+const emit = defineEmits(['events-updated']);
 
-// --- API CALLS ---
-async function fetchCsrfToken() {
-  try {
-    // Use a simple XMLHttpRequest to avoid fetch issues
-    const xhr = new XMLHttpRequest();
-    xhr.open('GET', `${API_BASE}/api/method/scheduler_app.api.get_csrf_token`, false);
-    xhr.setRequestHeader('Accept', 'application/json');
-    xhr.setRequestHeader('Cache-Control', 'no-cache');
-    xhr.send();
+const fc = ref(null);
+const showDialog = ref(false);
+const dialogMode = ref('new');
+const isSubmitting = ref(false);
+const errorMessage = ref('');
+const isTask = ref(false);
+const form = reactive({ id: '', customer: '', category: 'meeting', start: '', end: '', project: '' });
 
-    if (xhr.status === 200) {
-      const data = JSON.parse(xhr.responseText);
-      if (data.message) {
-        csrfToken = data.message;
-        console.log('CSRF token fetched successfully');
-      } else {
-        console.error("CSRF token not found in response");
-      }
-    } else {
-      console.error('CSRF token fetch failed:', xhr.status, xhr.statusText);
-    }
-  } catch (e) {
-    console.error('Failed to fetch CSRF token:', e);
-  }
-}
-
-async function fetchResources() {
-  loadingResources.value = true;
-  try {
-    // Use XMLHttpRequest to avoid fetch issues
-    const xhr = new XMLHttpRequest();
-    xhr.open('GET', `${API_BASE}/api/method/scheduler_app.api.get_resources`, false);
-    xhr.setRequestHeader('Accept', 'application/json');
-    xhr.setRequestHeader('Cache-Control', 'no-cache');
-    xhr.send();
-
-    if (xhr.status === 200) {
-      const data = JSON.parse(xhr.responseText);
-      resources.value = data.message || [];
-    } else {
-      throw new Error(`HTTP ${xhr.status}`);
-    }
-  } catch (e) {
-    console.error('fetchResources error:', e);
-    resources.value = [
-      { id: 'staff-1', title: 'Dr. Smith' },
-      { id: 'staff-2', title: 'Dr. Johnson' },
-    ];
-  } finally {
-    loadingResources.value = false;
-  }
-}
-
-async function fetchEvents(fetchInfo, successCallback, failureCallback) {
-  try {
-    // Use XMLHttpRequest to avoid fetch issues
-    const xhr = new XMLHttpRequest();
-    const url = `${API_BASE}/api/method/scheduler_app.api.get_events?start=${encodeURIComponent(fetchInfo.startStr)}&end=${encodeURIComponent(fetchInfo.endStr)}`;
-    xhr.open('GET', url, false);
-    xhr.setRequestHeader('Accept', 'application/json');
-    xhr.setRequestHeader('Cache-Control', 'no-cache');
-    xhr.send();
-
-    if (xhr.status === 200) {
-      const data = JSON.parse(xhr.responseText);
-      const events = (data.message || []).map(event => ({
-        ...event,
-        ...eventColors[event.category || 'meeting']
-      }));
-      successCallback(events);
-    } else {
-      throw new Error(`HTTP ${xhr.status}`);
-    }
-  } catch (e) {
-    console.error('fetchEvents error:', e);
-    if (failureCallback) failureCallback(e);
-    successCallback([]);
-  }
-}
+// Expose the FullCalendar API to parent components
+defineExpose({
+  getApi: () => fc.value?.getApi(),
+  refetchEvents: () => fc.value?.getApi()?.refetchEvents()
+});
 
 async function apiCall(method, body) {
-    return new Promise((resolve, reject) => {
-        const xhr = new XMLHttpRequest();
-        xhr.open('POST', `${API_BASE}/api/method/scheduler_app.api.${method}`);
-        xhr.setRequestHeader('Content-Type', 'application/json');
-        xhr.setRequestHeader('X-Frappe-CSRF-Token', csrfToken);
-        xhr.setRequestHeader('Accept', 'application/json');
+  // Ensure CSRF token is available and refresh it if needed
+  if (CSRF_TOKEN === 'scheduler-app-token') {
+    CSRF_TOKEN = await getCsrfToken();
+  }
 
-        xhr.onload = function() {
-            if (xhr.status >= 200 && xhr.status < 300) {
-                try {
-                    const data = JSON.parse(xhr.responseText);
-                    resolve(data);
-                } catch (e) {
-                    reject(new Error('Invalid JSON response'));
-                }
-            } else {
-                reject(new Error(`HTTP ${xhr.status}: ${xhr.responseText}`));
-            }
-        };
+  console.log(`Making API call to ${method} with CSRF token:`, CSRF_TOKEN);
+  console.log('Request body:', body);
 
-        xhr.onerror = function() {
-            reject(new Error('Network error'));
-        };
-
-        xhr.send(JSON.stringify(body));
+  try {
+    const res = await fetch(`${API_BASE}/api/method/scheduler_app.api.${method}`, {
+      method: 'POST',
+      headers: { 
+        'Content-Type': 'application/json', 
+        'X-Frappe-CSRF-Token': CSRF_TOKEN
+      },
+      body: JSON.stringify(body),
+      credentials: 'include' // Changed from 'same-origin' to 'include'
     });
+
+    console.log('Response status:', res.status);
+
+    // If we get a CSRF error, refresh the token and retry once
+    if (res.status === 400) {
+      const errorData = await res.json();
+      if (errorData.exc_type === 'CSRFTokenError') {
+        console.log('CSRF token expired, refreshing...');
+        CSRF_TOKEN = await getCsrfToken();
+        
+        // Retry the request with new token
+        const retryRes = await fetch(`${API_BASE}/api/method/scheduler_app.api.${method}`, {
+          method: 'POST',
+          headers: { 
+            'Content-Type': 'application/json', 
+            'X-Frappe-CSRF-Token': CSRF_TOKEN
+          },
+          body: JSON.stringify(body),
+          credentials: 'include'
+        });
+        
+        if (!retryRes.ok) {
+          throw new Error(`HTTP ${retryRes.status} after CSRF retry`);
+        }
+        
+        const result = await retryRes.json();
+        console.log('API call successful after CSRF retry:', result);
+        return result;
+      }
+    }
+
+    if (!res.ok) {
+      let errorMessage = `HTTP ${res.status}`;
+      try {
+        const errorData = await res.json();
+        errorMessage = errorData.message || errorMessage;
+        console.error('Response error data:', errorData);
+      } catch (parseError) {
+        console.error('Failed to parse error response:', parseError);
+      }
+      throw new Error(errorMessage);
+    }
+
+    const result = await res.json();
+    console.log('API call successful:', result);
+    return result;
+  } catch (error) {
+    console.error('API call failed:', error);
+    throw error;
+  }
 }
-
-
-// --- DIALOG & FORM LOGIC ---
 function openDialogNew(info) {
   dialogMode.value = 'new';
   errorMessage.value = '';
-  Object.assign(form, {
-    id: '', customer: '', category: 'meeting', allDay: info.allDay || false,
-    recurring: false, rrule: '', resource: info.resource?.id || '',
-    start: toLocalInputValue(info.start), end: toLocalInputValue(info.end)
-  });
+  const startDate = info.start || info.date || new Date();
+  const endDate = info.end || new Date(startDate.getTime() + 60*60*1000);
+  Object.assign(form, { id: '', customer: '', category: 'meeting', start: toLocalInputValue(startDate), end: toLocalInputValue(endDate), project: '' });
+  isTask.value = false;
   showDialog.value = true;
 }
 
-function openDialogEdit(clickInfo) {
+function openDialogEdit(info) {
   dialogMode.value = 'edit';
   errorMessage.value = '';
-  const ev = clickInfo.event;
-  Object.assign(form, {
-    id: ev.id, customer: ev.title || '', category: ev.extendedProps?.category || 'meeting',
-    allDay: ev.allDay || false, recurring: !!ev.extendedProps?.rrule, rrule: ev.extendedProps?.rrule || '',
-    resource: ev.getResources()?.[0]?.id || '', start: toLocalInputValue(ev.start),
-    end: toLocalInputValue(ev.end || ev.start)
+  const ev = info.event;
+  // Check if this is a task or appointment based on event properties
+  isTask.value = ev.extendedProps && ev.extendedProps.taskId !== undefined;
+  Object.assign(form, { 
+    id: ev.id, 
+    customer: ev.title, 
+    category: ev.extendedProps.category || 'meeting', 
+    start: toLocalInputValue(ev.start), 
+    end: toLocalInputValue(ev.end || ev.start),
+    project: ev.extendedProps.project || ''
   });
   showDialog.value = true;
-}
-
-function closeDialog() {
-  showDialog.value = false;
 }
 
 async function saveDialog() {
   isSubmitting.value = true;
   errorMessage.value = '';
   try {
-    const startIso = toIso(form.start);
-    const endIso = toIso(form.end);
-    if (!startIso || !endIso) throw new Error('Invalid start/end time');
-
-    const payload = {
-        customer: form.customer || 'Guest', category: form.category, all_day: form.allDay,
-        rrule: form.recurring ? form.rrule : '', resourceId: form.resource,
-        start: startIso, end: endIso
-    };
-
-    if (dialogMode.value === 'new') {
-        await apiCall('book_slot', payload);
+    const payload = { ...form, start: toIso(form.start), end: toIso(form.end) };
+    console.log('Sending payload to API:', payload);
+    
+    if (isTask.value) {
+      // Map customer field to subject for tasks
+      const taskPayload = { 
+        id: payload.id,
+        subject: payload.customer,
+        start: payload.start,
+        end: payload.end,
+        project: payload.project || ''
+      };
+      await apiCall(dialogMode.value === 'new' ? 'create_task' : 'update_task', taskPayload);
     } else {
-        payload.id = form.id;
-        await apiCall('update_event', payload);
+      await apiCall(dialogMode.value === 'new' ? 'book_slot' : 'update_event', payload);
     }
+    
     closeDialog();
-    fc.value?.getApi()?.refetchEvents();
+    emit('events-updated');
   } catch (e) {
+    console.error('Save dialog error:', e);
     errorMessage.value = `Failed to save: ${e.message}`;
   } finally {
     isSubmitting.value = false;
@@ -314,9 +227,13 @@ async function deleteEvent() {
   if (!form.id) return;
   isSubmitting.value = true;
   try {
-    await apiCall('delete_event', { id: form.id });
+    if (isTask.value) {
+      await apiCall('delete_task', { id: form.id });
+    } else {
+      await apiCall('delete_event', { id: form.id });
+    }
     closeDialog();
-    fc.value?.getApi()?.refetchEvents();
+    emit('events-updated');
   } catch (e) {
     errorMessage.value = `Failed to delete: ${e.message}`;
   } finally {
@@ -324,40 +241,116 @@ async function deleteEvent() {
   }
 }
 
+function closeDialog() { showDialog.value = false; }
 
-// --- FULLCALENDAR EVENT HANDLERS ---
 async function handleEventUpdate(info) {
   try {
-    await apiCall('update_event', {
-      id: info.event.id,
-      start: info.event.startStr,
-      end: info.event.endStr,
-      all_day: info.event.allDay,
-      resourceId: info.event.getResources()?.[0]?.id || ''
-    });
-    fc.value?.getApi()?.refetchEvents();
+    await apiCall('update_event', { id: info.event.id, start: info.event.startStr, end: info.event.endStr });
+    emit('events-updated');
   } catch (e) {
-    console.error('Update event error:', e);
-    info.revert();
+    console.error('Update event error:', e); info.revert();
   }
 }
 
-function handleExternalDrop(info) {
+async function handleExternalDrop(info) {
+  console.log('Drop event triggered:', info);
   const eventData = JSON.parse(info.draggedEl.dataset.event || '{}');
-  const startDate = info.date || new Date();
-  const endDate = new Date(startDate.getTime() + 60 * 60 * 1000); // 1 hour default
-  
-  openDialogNew({ start: startDate, end: endDate, allDay: info.allDay });
-  form.customer = eventData.title || '';
-  form.category = getCategoryFromTitle(eventData.title);
-  
-  if (document.getElementById('drop-remove')?.checked) {
-    info.draggedEl.parentNode?.removeChild(info.draggedEl);
+  console.log('Dropped event data:', eventData);
+
+  if (eventData.taskId) { // It's a task
+    try {
+      await apiCall('update_task_time', { task_id: eventData.taskId, start: info.dateStr, end: new Date(info.date.getTime() + 60*60*1000).toISOString() });
+      emit('events-updated');
+      if (document.getElementById('drop-remove')?.checked) info.draggedEl.parentNode?.removeChild(info.draggedEl);
+    } catch (e) {
+      console.error('Failed to schedule task:', e);
+      info.revert();
+    }
+  } else { // It's a regular draggable event (appointment or task creation)
+    try {
+      const startDate = info.date;
+      const endDate = new Date(info.date.getTime() + 60*60*1000);
+
+      if (eventData.category === 'task') {
+        // Create a new task
+        await apiCall('create_task', {
+          subject: eventData.title || 'New Task',
+          start: startDate.toISOString(),
+          end: endDate.toISOString(),
+          project: '',
+          status: 'Open',
+          priority: 'Medium'
+        });
+      } else {
+        // Create a new appointment
+        await apiCall('book_slot', {
+          customer: eventData.title || 'New Appointment',
+          start: startDate.toISOString(),
+          end: endDate.toISOString(),
+          category: eventData.category || 'meeting',
+          all_day: false,
+          recurring: false,
+          rrule: '',
+          resource: '',
+          assigned_to: null,
+          resourceId: ''
+        });
+      }
+
+      emit('events-updated');
+      if (document.getElementById('drop-remove')?.checked) info.draggedEl.parentNode?.removeChild(info.draggedEl);
+    } catch (e) {
+      console.error('Failed to create event:', e);
+      info.revert();
+    }
   }
 }
 
+const calendarOptions = {
+  plugins: [dayGridPlugin, timeGridPlugin, interactionPlugin],
+  headerToolbar: { left: 'prev,next today', center: 'title', right: 'dayGridMonth,timeGridWeek,timeGridDay' },
+  initialView: 'dayGridMonth',
+  editable: true, selectable: true, droppable: true,
+  events: (fetchInfo, success, failure) => {
+    console.log('Fetching events for:', fetchInfo.startStr, 'to', fetchInfo.endStr);
+    fetch(`${API_BASE}/api/method/scheduler_app.api.get_events?start=${fetchInfo.startStr}&end=${fetchInfo.endStr}`)
+      .then(res => {
+        console.log('Events response status:', res.status);
+        return res.json();
+      })
+      .then(data => {
+        console.log('Events data received:', data);
+        success(data.message || []);
+      })
+      .catch(err => {
+        console.error('Failed to fetch events:', err);
+        failure(err);
+      });
+  },
+  select: (info) => {
+    console.log('Calendar slot selected:', info);
+    openDialogNew(info);
+  },
+  eventClick: (info) => {
+    console.log('Calendar event clicked:', info.event);
+    openDialogEdit(info);
+  },
+  eventDrop: (info) => {
+    console.log('Event dropped:', info);
+    handleEventUpdate(info);
+  },
+  eventResize: (info) => {
+    console.log('Event resized:', info);
+    handleEventUpdate(info);
+  },
+  drop: (info) => {
+    console.log('External drop detected:', info);
+    handleExternalDrop(info);
+  },
+  // Add dropAccept to ensure only external events are accepted
+  dropAccept: '.external-event'
+};
 
-// --- UTILITY FUNCTIONS ---
 function toLocalInputValue(date) {
   if (!date) return '';
   const d = new Date(date);
@@ -367,346 +360,64 @@ function toLocalInputValue(date) {
 
 function toIso(localStr) {
   if (!localStr) return '';
-  return new Date(localStr).toISOString();
+  try {
+    // Handle datetime-local format (YYYY-MM-DDTHH:MM)
+    const date = new Date(localStr);
+    if (isNaN(date.getTime())) {
+      console.error('Invalid date format:', localStr);
+      return '';
+    }
+    return date.toISOString();
+  } catch (error) {
+    console.error('Error converting date:', error, localStr);
+    return '';
+  }
 }
 
-function getCategoryFromTitle(title) {
-  const titleLower = (title || '').toLowerCase();
-  if (titleLower.includes('call')) return 'call';
-  if (titleLower.includes('appointment')) return 'appointment';
-  if (titleLower.includes('task')) return 'task';
-  if (titleLower.includes('break')) return 'break';
-  return 'meeting';
-}
-
-
-// --- FULLCALENDAR OPTIONS ---
-const calendarOptions = {
-  plugins: [ dayGridPlugin, timeGridPlugin, listPlugin, multiMonthPlugin, rrulePlugin, resourcePlugin, resourceTimeGridPlugin, resourceTimelinePlugin, interactionPlugin ],
-  initialView: 'dayGridMonth',
-  headerToolbar: {
-    left: 'prev,next today',
-    center: 'title',
-    right: 'dayGridMonth,timeGridWeek,timeGridDay,resourceTimeGridWeek,listMonth'
-  },
-  editable: true,
-  selectable: true,
-  droppable: true,
-  events: fetchEvents,
-  select: openDialogNew,
-  eventClick: openDialogEdit,
-  eventDrop: handleEventUpdate,
-  eventResize: handleEventUpdate,
-  drop: handleExternalDrop,
-  eventReceive: handleExternalDrop,
-  resources: resources.value,
-  businessHours: {
-    daysOfWeek: [ 1, 2, 3, 4, 5 ], // Monday - Friday
-    startTime: '09:00',
-    endTime: '18:00',
-  },
-};
+onMounted(() => {
+  // Draggable initialization moved to SchedulerApp component
+  console.log('Calendar component mounted');
+});
 </script>
-  
-<style scoped>
-.scheduler-wrapper {
+
+<style>
+.scheduler-wrapper-dark {
   flex-grow: 1;
-  position: relative;
-  max-width: calc(100vw - 320px); /* Adjust based on sidebar width */
-}
-
-/* Ensure the calendar expands */
-:deep(.fc) {
-  flex: 1;
-  min-width: 0;
-  background: white;
-  border-radius: 8px;
-  box-shadow: 0 2px 8px rgba(0,0,0,0.1);
-  padding: 16px;
-}
-
-:deep(.fc-scrollgrid) {
-  min-height: 70vh;
-  background: white;
-}
-
-/* Global page background */
-:deep(body), :deep(html) {
-  background: white !important;
-  margin: 0 !important;
-  padding: 0 !important;
-}
-
-:deep(#app) {
-  background: white !important;
-  min-height: 100vh !important;
-  margin: 0 !important;
-  padding: 0 !important;
-}
-
-/* Override any dark backgrounds */
-:deep(.fc-theme-standard) {
-  background: white !important;
-}
-
-:deep(.fc-view-harness) {
-  background: white !important;
-}
-
-/* Week numbers styling */
-:deep(.fc-daygrid-week-number) {
-  background: #f8f9fa;
-  color: #6c757d;
-  font-size: 12px;
-}
-
-/* Event styling enhancements */
-:deep(.fc-event) {
-  border-radius: 6px;
-  border-width: 2px;
-  font-size: 13px;
-  font-weight: 500;
-  box-shadow: 0 1px 3px rgba(0,0,0,0.1);
-  transition: all 0.2s ease;
-}
-
-:deep(.fc-event:hover) {
-  transform: translateY(-1px);
-  box-shadow: 0 2px 8px rgba(0,0,0,0.15);
-}
-
-:deep(.fc-event-title) {
-  font-weight: 600;
-  padding: 2px 4px;
-}
-
-/* Event resize handles - Make them more visible */
-:deep(.fc-event-resizer) {
-  background: rgba(255,255,255,0.9) !important;
-  border: 2px solid #714b67 !important;
-  width: 12px !important;
-  height: 12px !important;
-  border-radius: 6px !important;
-  position: absolute !important;
-  z-index: 10 !important;
-}
-
-:deep(.fc-event-resizer-start) {
-  left: -6px !important;
-  top: 50% !important;
-  transform: translateY(-50%) !important;
-  cursor: w-resize !important;
-}
-
-:deep(.fc-event-resizer-end) {
-  right: -6px !important;
-  top: 50% !important;
-  transform: translateY(-50%) !important;
-  cursor: e-resize !important;
-}
-
-:deep(.fc-event-resizer:hover) {
-  background: #714b67 !important;
-  border-color: white !important;
-  transform: scale(1.2) !important;
-}
-
-/* Multi-day event styling */
-:deep(.fc-event-main) {
-  position: relative !important;
-}
-
-:deep(.fc-event:hover .fc-event-resizer) {
-  opacity: 1 !important;
-  visibility: visible !important;
-}
-
-:deep(.fc-event .fc-event-resizer) {
-  opacity: 0.7 !important;
-  transition: all 0.2s ease !important;
-}
-
-/* All-day events */
-:deep(.fc-daygrid-event) {
-  border-radius: 6px !important;
-  margin: 1px !important;
-  min-height: 20px !important;
-}
-
-:deep(.fc-daygrid-event .fc-event-main) {
-  padding: 2px 6px !important;
-}
-
-/* Timeline events (for resource views) */
-:deep(.fc-timeline-event) {
-  border-radius: 6px !important;
-  margin: 2px 0 !important;
-}
-
-/* Improve event selection visibility */
-:deep(.fc-event-selected) {
-  box-shadow: 0 0 0 3px rgba(113, 75, 103, 0.3) !important;
-}
-
-/* Dragging feedback */
-:deep(.fc-event-dragging) {
-  opacity: 0.8 !important;
-  transform: rotate(2deg) !important;
-  z-index: 999 !important;
-}
-
-:deep(.fc-event-resizing) {
-  opacity: 0.8 !important;
-  z-index: 999 !important;
-}
-
-/* Business hours styling */
-:deep(.fc-non-business) {
-  background: #f8f9fa;
-}
-
-/* Calendar header styling */
-:deep(.fc-toolbar) {
-  background: var(--bg-color, #f8f9fa);
-  padding: 12px;
-  border-radius: 8px;
-  margin-bottom: 16px;
-  border: 1px solid #714b6720;
-}
-
-:deep(.fc-button-primary) {
-  background: #714b67 !important;
-  border-color: #714b67 !important;
-  color: white !important;
-  font-weight: 600 !important;
-  border-radius: 6px !important;
-  padding: 6px 12px !important;
-  transition: all 0.2s ease !important;
-}
-
-:deep(.fc-button-primary:hover) {
-  background: var(--btn-default-hover-bg, white) !important;
-  color: #714b67 !important;
-  border-color: #714b67 !important;
-  transform: translateY(-1px) !important;
-}
-
-:deep(.fc-button-primary:not(:disabled).fc-button-active) {
-  background: #714b67 !important;
-  border-color: #714b67 !important;
-  color: white !important;
-  box-shadow: 0 2px 4px rgba(113, 75, 103, 0.3) !important;
-}
-
-/* Today button */
-:deep(.fc-today-button) {
-  background: #0052cc !important;
-  border-color: #0052cc !important;
-}
-
-:deep(.fc-today-button:hover) {
-  background: white !important;
-  color: #0052cc !important;
-  border-color: #0052cc !important;
-}
-
-/* Calendar title */
-:deep(.fc-toolbar-title) {
-  color: #714b67 !important;
-  font-weight: 700 !important;
-  font-size: 1.5rem !important;
-}
-
-/* Day headers */
-:deep(.fc-col-header-cell) {
-  background: #eef3fb !important;
-  color: #714b67 !important;
-  font-weight: 600 !important;
-}
-
-/* Today highlighting */
-:deep(.fc-day-today) {
-  background: #eef3fb !important;
-}
-
-/* Resource headers */
-:deep(.fc-resource-area-header) {
-  background: #714b67 !important;
-  color: white !important;
-  font-weight: 600 !important;
-}
-
-:deep(.fc-resource) {
-  background: #f8f9fa !important;
-  border-color: #714b6720 !important;
-  color: #714b67 !important;
-  font-weight: 500 !important;
-}
-
-/* Simple modal styles */
-.modal-overlay {
-  position: fixed;
-  inset: 0;
-  background: rgba(0,0,0,0.4);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  z-index: 1000;
-}
-.modal {
-  background: #fff;
-  border-radius: 12px;
   padding: 24px;
-  width: 520px;
-  max-width: 95vw;
-  box-shadow: 0 8px 32px rgba(113, 75, 103, 0.15);
-  border: 1px solid #714b6720;
+  background-color: #1a1d21;
+  color: #e2e2e2;
+  min-height: 100%;
 }
+
+:root {
+  --fc-border-color: #3a3f44;
+  --fc-button-bg-color: #563d7c;
+  --fc-button-text-color: #fff;
+  --fc-button-hover-bg-color: #6c4f93;
+  --fc-today-bg-color: rgba(86, 61, 124, 0.2);
+}
+
+.fc {
+  background-color: #2c3136;
+  padding: 20px;
+  border-radius: 8px;
+}
+
+.fc .fc-toolbar.fc-header-toolbar { margin-bottom: 1.5em; }
+.fc .fc-button { background: var(--fc-button-bg-color); color: var(--fc-button-text-color); border: none; border-radius: 6px; padding: 8px 16px; font-weight: 600; }
+.fc .fc-button:hover { background: var(--fc-button-hover-bg-color); }
+.fc-event { border-radius: 4px; padding: 4px 6px; font-size: 13px; }
+
+/* Modal Styles */
+.modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.7); display: flex; align-items: center; justify-content: center; z-index: 1000; }
+.modal-dark { background: #2c3136; border-radius: 12px; padding: 24px; width: 500px; max-width: 90vw; border: 1px solid #3a3f44; }
+.modal-dark h3 { margin-top: 0; color: #fff; }
 .field { margin-bottom: 16px; }
-label { display: block; font-weight: 600; margin-bottom: 8px; color: #714b67; }
-input, select { 
-  width: 100%; 
-  padding: 10px 12px; 
-  border: 2px solid #714b6730; 
-  border-radius: 6px;
-  font-size: 14px;
-  transition: all 0.2s ease;
-}
-input:focus, select:focus {
-  border-color: #714b67;
-  box-shadow: 0 0 0 3px rgba(113, 75, 103, 0.1);
-  outline: none;
-}
-input[type="checkbox"] { width: auto; margin-right: 8px; }
-.actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 12px; }
-.primary { 
-  background: #714b67 !important; 
-  color: #fff !important; 
-  padding: 10px 20px !important; 
-  border: 2px solid #714b67 !important; 
-  border-radius: 6px !important;
-  font-weight: 600 !important;
-  transition: all 0.2s ease !important;
-}
-.primary:hover {
-  background: var(--btn-default-hover-bg, white) !important;
-  color: #714b67 !important;
-  transform: translateY(-1px) !important;
-}
-.danger { 
-  background: #dc3545 !important; 
-  color: #fff !important; 
-  padding: 10px 20px !important; 
-  border: 2px solid #dc3545 !important; 
-  border-radius: 6px !important;
-  margin-left: auto !important;
-  font-weight: 600 !important;
-  transition: all 0.2s ease !important;
-}
-.danger:hover {
-  background: white !important;
-  color: #dc3545 !important;
-}
-.error { color: #b00020; margin-bottom: 8px; }
+label { display: block; font-weight: 600; margin-bottom: 6px; color: #a0a0a0; }
+input, select { width: 100%; padding: 10px; border: 1px solid #3a3f44; border-radius: 6px; background-color: #1a1d21; color: #e2e2e2; }
+.actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 24px; }
+button { padding: 10px 16px; border-radius: 6px; border: none; cursor: pointer; }
+.primary { background: #563d7c; color: white; }
+.danger { background: #dc3545; color: white; margin-right: auto; }
+.error { color: #ff8a80; margin-bottom: 12px; }
 </style>
-  
